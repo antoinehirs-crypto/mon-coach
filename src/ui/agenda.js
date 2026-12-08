@@ -1,4 +1,5 @@
 // Onglet Agenda : liens iCal, contraintes, semaine type et croisement avec les cours.
+import { isExam, daysToExam } from '../exams.js';
 import { msgErreur } from '../errors.js';
 import { fn } from '../supa.js';
 import { parseICS, EXAM } from '../ics.js';
@@ -30,9 +31,9 @@ function allEvents() {
 const evsOn = (d, L) => { const k = dkey(d); return (L || allEvents()).filter(e => dkey(e.s) === k); };
 function dayInfo(d, L) {
   const ev = evsOn(d, L), busy = ev.filter(e => !e.allDay).reduce((t, e) => t + (e.e - e.s) / 36e5, 0);
-  const ex = ev.filter(e => e.x).map(e => e.t), exNext = evsOn(addD(d, 1), L).filter(e => e.x).map(e => e.t);
+  const ex = ev.filter(isExam).map(e => e.t), exNext = evsOn(addD(d, 1), L).filter(isExam).map(e => e.t);
   const timed = ev.filter(e => !e.allDay);
-  return { jour: DAYS[(new Date(d).getDay() + 6) % 7], date: dkey(d), occupe: timed.length ? hm(timed[0].s) + '-' + hm(Math.max(...timed.map(e => e.e))) + ' (' + busy.toFixed(1) + ' h)' : 'libre', charge: busy >= 6.5 ? 'chargée' : busy >= 3.5 ? 'moyenne' : 'légère', examens: ex, veille_examen: exNext, ev };
+  return { jour: DAYS[(new Date(d).getDay() + 6) % 7], date: dkey(d), occupe: timed.length ? hm(timed[0].s) + '-' + hm(Math.max(...timed.map(e => e.e))) + ' (' + busy.toFixed(1) + ' h)' : 'libre', charge: busy >= 6.5 ? 'chargée' : busy >= 3.5 ? 'moyenne' : 'légère', examens: ex, veille_examen: exNext, j_examen: daysToExam(d, L || allEvents()), ev };
 }
 function evRow(e) { return `<div class="ev${e.x ? ' exam' : ''}"><time>${e.allDay ? 'Journée' : hm(e.s) + '–' + hm(e.e)}</time><span>${esc(e.t)}${e.m === 'visio' ? ' <span class="small mut">(visio)</span>' : ''}${e.src === 'manual' ? ` <button class="btn sm" data-del="${esc(e.id)}" style="min-height:30px;padding:2px 10px;margin-left:6px">Retirer</button>` : ''}</span></div>`; }
 function drawAgendaList() {

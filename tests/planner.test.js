@@ -94,3 +94,24 @@ describe('mode course (affûtage)', () => {
     p.jours.forEach(j => j.seances.forEach(s => expect(s.type).not.toBe('long')));
   });
 });
+
+describe('mode partiels', () => {
+  // partiels lundi, mardi, mercredi (comme le 18-20/01) : révisions le week-end d'avant non visible ici,
+  // mais jeudi/vendredi libres ; on teste la semaine d'examens
+  const days = week({ 0: { examens: ['Partiel BDD'], veille_examen: ['Partiel Fourier'] }, 1: { examens: ['Partiel Fourier'], veille_examen: ['Partiel Python'] }, 2: { examens: ['Partiel Python'] } });
+  const normal = buildPlan({ profile: tri, days: week() });
+  const p = buildPlan({ profile: tri, days });
+  it('repos les jours d\'examen, rien de dur la veille', () => {
+    [0, 1, 2].forEach(i => expect(p.jours[i].seances.every(s => s.sport === 'repos')).toBe(true));
+  });
+  it('volume réduit d\'un quart quand il y a plusieurs examens', () => {
+    expect(dur({ seances: p.jours.flatMap(j => j.seances) })).toBeLessThan(dur({ seances: normal.jours.flatMap(j => j.seances) }) * 0.85);
+    expect(p.conseils.join(' ')).toMatch(/partiels/);
+  });
+  it('séances de 60 min max et pas de sortie longue les 3 jours avant un examen', () => {
+    const d = week({ 3: { j_examen: 3 }, 4: { j_examen: 2 }, 5: { j_examen: 1, veille_examen: ['Partiel'] }, 6: { examens: ['Partiel'] } });
+    const q = buildPlan({ profile: tri, days: d });
+    [3, 4].forEach(i => q.jours[i].seances.forEach(s => expect(+s.duree_min || 0).toBeLessThanOrEqual(62)));
+    q.jours.slice(3).forEach(j => j.seances.forEach(s => expect(s.type).not.toBe('long')));
+  });
+});

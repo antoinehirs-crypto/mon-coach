@@ -2,6 +2,7 @@
 // Allure cible (Strava ou repères, toujours dit d'où ça vient), passages km par km, affûtage, check-list de la veille.
 import { predict, splits, taper, checklist, raceDistance, raceSport, mmss } from '../race.js';
 import { weatherFor } from '../weather.js';
+import { isExam, examPeriod } from '../exams.js';
 import { allEvents, evsOn } from './agenda.js';
 import { S, acts365, meteo, save } from './core.js';
 import { effProfile } from './profil.js';
@@ -17,7 +18,7 @@ function raceModeHTML(r) {
   const prof = effProfile(), pr = predict({ distKm: dist, acts: acts365, refs: prof.refs || {} });
   const h = /^(\d\d):(\d\d)/.exec(r.heure || '') ? r.heure : '09:00', dep = +h.slice(0, 2) * 60 + +h.slice(3, 5);
   const m = weatherFor(meteo, r.date, dep, dep + 60);
-  const exV = evsOn(addD(new Date(r.date + 'T12:00'), -1), allEvents()).filter(e => e.x).map(e => e.t.replace(/^🎓\s*/, ''));
+  const exV = evsOn(addD(new Date(r.date + 'T12:00'), -1), allEvents()).filter(isExam).map(e => e.t.replace(/^🎓\s*/, ''));
   const items = checklist(r, { examsVeille: exV, meteo: m ? m.txt : '', allure: pr ? mmss(pr.pace) : '' });
   const key = r.date + '|' + r.titre, done = new Set((S.course || {})[key] || []);
   const tp = taper(dist);
@@ -45,4 +46,15 @@ function bindRaceMode(r) {
   });
 }
 
-export { raceModeHTML, bindRaceMode };
+/** Bloc « Mode partiels » : la prochaine période d'examens (14 jours) et ce que l'appli allège. */
+function examModeHTML(L) {
+  const per = examPeriod(L);
+  if (!per) return '';
+  const quand = per.dans === 0 ? 'aujourd\'hui' : per.dans === 1 ? 'demain' : 'dans ' + per.dans + ' jours';
+  return `<p style="margin:4px 0 8px"><b>Partiels ${quand}</b> : ${per.jours.length} jour${per.jours.length > 1 ? 's' : ''} d'examen.</p>
+    ${per.jours.map(j => `<div class="ev exam"><time>${esc(fdate(j.date))}</time><span>${esc(j.titres.join(' · '))}</span></div>`).join('')}
+    <ul class="why small" style="margin-top:8px"><li>Jour d'examen : repos, priorité au sommeil.</li><li>Veille : 45 min max, facile, rien de dur.</li><li>2-3 jours avant : séances de 60 min max, pas de sortie longue.</li>${per.jours.length >= 2 ? '<li>Semaine à plusieurs examens : volume réduit d\'un quart.</li>' : ''}</ul>
+    <p class="small mut" style="margin:0">Le plan de la semaine et la séance du jour appliquent ces règles. Si ton plan date d'avant l'ajout des partiels, régénère-le (Coach → Ma semaine).</p>`;
+}
+
+export { raceModeHTML, bindRaceMode, examModeHTML };

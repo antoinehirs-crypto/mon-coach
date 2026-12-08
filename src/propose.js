@@ -50,6 +50,8 @@ export function propose(c) {
   // --- examens / course
   if (c.inf?.examens?.length) { block.push('jour d\'examen'); ctx.push('Examen aujourd\'hui : ' + c.inf.examens.join(', ')); }
   if (c.inf?.veille_examen?.length) { block.push('examen demain'); ctx.push('Demain : ' + c.inf.veille_examen.join(', ') + ' → rien de dur'); }
+  const jEx = c.inf?.j_examen;
+  if (jEx >= 2 && jEx <= 3) ctx.push(`Partiel dans ${jEx} jours : séance courte (60 min max), pour s'aérer sans se fatiguer`);
   if (c.inf?.charge === 'chargée') block.push('grosse journée de cours');
   // compétitions : objectif du profil + courses repérées dans l'agenda
   const races = (c.races || []).map(r => Object.assign({}, r, { j: Math.round((new Date(r.date + 'T00:00') - d0) / 864e5) })).filter(r => r.j >= 0).sort((a, b) => a.j - b.j);
@@ -111,6 +113,7 @@ export function propose(c) {
     let x = Math.min(m, best ? best - 15 : m);
     if (c.inf?.charge === 'chargée') x = Math.min(x, Math.round(m * 0.75));
     if (c.inf?.veille_examen?.length) x = Math.min(x, 45);
+    else if (jEx >= 2 && jEx <= 3) x = Math.min(x, 60);
     if (weekLeft != null) x = Math.min(x, Math.max(30, weekLeft));
     if (mid) x = Math.min(x, 45);
     if (taper) x = Math.round(x * 0.75);
