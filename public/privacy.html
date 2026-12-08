@@ -1,11 +1,44 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon Coach · Confidentialité</title>
-<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px;background:#f3eee4;color:#1d2422}h1,h2{color:#22453b}</style></head><body>
-<h1>Confidentialité</h1>
-<p>Mon Coach est une appli d'entraînement gérée à titre personnel. Elle n'affiche aucune publicité et ne vend aucune donnée.</p>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px;background:#f3eee4;color:#1d2422}h1,h2{color:#22453b}h2{margin-top:28px}small{color:#5b625f}</style></head><body>
+<h1>Politique de confidentialité</h1>
+<p><small>Dernière mise à jour : 8 décembre 2026</small></p>
+<p>Mon Coach est une appli d'entraînement (course, vélo, natation, triathlon) développée et gérée à titre personnel, sans but commercial. Elle n'affiche aucune publicité, ne vend aucune donnée et ne fait aucun suivi publicitaire.</p>
+
 <h2>Données collectées</h2>
-<ul><li>Compte : prénom, e-mail, sports.</li><li>Agenda : les liens iCal que tu ajoutes et les événements lus, pour adapter le plan à tes cours.</li><li>Strava : tes activités (date, sport, durée, distance, fréquence cardiaque, puissance), après ton autorisation.</li><li>Santé (Health Connect / Apple Santé) : durée et phases du sommeil, variabilité de la fréquence cardiaque, fréquence cardiaque au repos, après ton autorisation.</li></ul>
+<ul>
+<li><b>Compte</b> : e-mail, mot de passe (chiffré par Supabase Auth), prénom, sports, objectif et repères que tu saisis (FC max, allure seuil…).</li>
+<li><b>Agenda</b> : les liens iCal et fichiers que tu ajoutes, et les événements lus (titre, horaires, lieu), pour placer les séances autour de tes cours et examens.</li>
+<li><b>Strava</b>, après ton autorisation : tes activités (date, sport, durée, distance, dénivelé, fréquence cardiaque, puissance) et ton profil (poids, FTP, zones).</li>
+<li><b>Santé</b>, après ton autorisation (Health Connect sur Android, Raccourci Apple Santé sur iPhone) : durée et phases du sommeil, variabilité de la fréquence cardiaque, fréquence cardiaque, fréquence cardiaque au repos, poids, VO2max. L'appli <b>lit</b> seulement ces données ; elle n'écrit rien dans Health Connect.</li>
+<li><b>Ressenti</b> : le check-in du matin que tu remplis (sommeil, fatigue, courbatures, stress, motivation).</li>
+<li><b>Position</b> (facultative, si tu l'autorises) : pour la météo et le point de départ des parcours. Seule une position arrondie (environ 100 m) est gardée.</li>
+<li><b>Journal d'erreurs</b> : en cas de plantage, le message d'erreur, la version de l'appli et le type d'appareil, pour corriger le problème.</li>
+</ul>
+
 <h2>Utilisation</h2>
-<p>Ces données servent uniquement à calculer ta forme, ta charge et ton plan d'entraînement. Elles sont stockées chez Supabase (Union européenne) et ne sont visibles que par toi. L'administrateur voit seulement un résumé (prénom, sports, objectif, présence des connexions, pourcentage de séances faites).</p>
-<h2>Suppression</h2>
-<p>Tu peux déconnecter Strava ou Health Connect à tout moment depuis l'appli. Pour supprimer ton compte et toutes tes données, écris à l'administrateur de l'appli.</p>
+<p>Ces données servent uniquement à calculer ta forme du jour, ta charge d'entraînement et ton plan, et à te proposer des séances. Elles ne sont jamais utilisées pour de la publicité ni transmises à des courtiers en données. Les données Health Connect ne servent qu'à ces calculs, conformément aux règles d'utilisation de Health Connect.</p>
+
+<h2>Où sont-elles stockées, qui les voit</h2>
+<p>Les données sont stockées chez <b>Supabase</b> (serveurs à Londres, Royaume-Uni), protégées par des règles d'accès : chaque utilisateur ne voit que ses propres données. L'administrateur de l'appli voit seulement un résumé (prénom, sports, objectif, sources connectées, pourcentage de séances faites) et le journal d'erreurs.</p>
+<p>Services tiers utilisés, seulement pour faire fonctionner l'appli :</p>
+<ul>
+<li><b>Strava</b> (lecture de tes activités, si tu le relies) ;</li>
+<li><b>Open-Meteo</b> (météo, à partir d'une position arrondie) ;</li>
+<li><b>BRouter, OpenStreetMap / Overpass, Nominatim</b> (calcul des parcours) ;</li>
+<li><b>intervals.icu</b> (envoi d'une séance à ta montre, seulement si tu y relies ton compte) ;</li>
+<li><b>Coach IA</b> (Google Gemini ou Groq, s'il est activé) : quand tu demandes une séance ou un bilan, un résumé d'entraînement sans e-mail ni nom de famille (prénom, sports, charge, séances récentes, contraintes de la journée) leur est envoyé pour rédiger la réponse.</li>
+</ul>
+<p>Les échanges sont chiffrés (HTTPS).</p>
+
+<h2>Durée de conservation et suppression</h2>
+<p>Les activités et données de santé sont gardées tant que ton compte existe (l'appli n'utilise que la dernière année). Tu peux à tout moment :</p>
+<ul>
+<li>déconnecter Strava (Profil → Sources), ce qui efface tes activités importées ;</li>
+<li>retirer l'accès de Mon Coach dans Health Connect ;</li>
+<li><b>supprimer ton compte et toutes tes données</b> : dans l'appli ou sur le site, <b>Profil → « Supprimer mon compte et toutes mes données »</b>. L'effacement est immédiat et définitif, et l'accès Strava est révoqué.</li>
+</ul>
+<p>Si tu n'as plus accès à l'appli, demande la suppression à l'adresse de contact indiquée sur la fiche Google Play : elle est faite sous 30 jours.</p>
+
+<h2>Tes droits</h2>
+<p>Tu peux demander l'accès, la correction ou la suppression de tes données à la même adresse. L'appli n'est pas destinée aux moins de 16 ans.</p>
 </body></html>

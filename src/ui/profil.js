@@ -72,6 +72,20 @@ function drawProfile() {
   $('#meEmail').textContent = user?.email || '';
 }
 $('#logoutBtn').onclick = $('#blockedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('#delAccount').onclick = e => {
+  e.preventDefault();
+  $('#dlgBody').innerHTML = `<h3>Supprimer ton compte ?</h3><p class="small">Ton profil, ton plan, ton agenda, tes activités Strava importées et tes données de sommeil sont effacés pour de bon, et l'accès Strava est révoqué. Impossible de revenir en arrière.</p>
+    <label for="delTxt">Tape SUPPRIMER pour confirmer</label><input id="delTxt" autocomplete="off"><p class="err" id="delErr"></p>
+    <div class="row sp" style="margin-top:8px"><button class="btn" id="delNo">Annuler</button><button class="btn danger" id="delOk">Supprimer définitivement</button></div>`;
+  $('#dlg').showModal();
+  $('#delNo').onclick = () => $('#dlg').close();
+  $('#delOk').onclick = async () => {
+    if ($('#delTxt').value.trim().toUpperCase() !== 'SUPPRIMER') { $('#delErr').textContent = 'Tape SUPPRIMER pour confirmer.'; return; }
+    $('#delOk').disabled = true;
+    try { await fn('delete-account', { body: { confirm: 'SUPPRIMER' } }); localStorage.clear(); await sb.auth.signOut().catch(() => { }); location.reload(); }
+    catch (err) { $('#delErr').textContent = msgErreur(err, 'Suppression impossible'); $('#delOk').disabled = false; }
+  };
+};
 $('#shareBtn').onclick = async () => { try { await navigator.clipboard.writeText(APP_URL); $('#shareMsg').textContent = 'Lien copié.'; } catch (e) { $('#shareMsg').textContent = APP_URL; } };
 
 /* ---------- sources (agenda, Strava, sommeil) ---------- */
