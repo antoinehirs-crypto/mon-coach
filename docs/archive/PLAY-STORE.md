@@ -1,3 +1,5 @@
+> **En sommeil (08/12/2026)** : Antoine n'a pas besoin du Play Store. L'appli Android est distribuée par la release GitHub (APK) et la PWA. Ce dossier est gardé pour plus tard ; les étapes AAB ont été retirées du workflow.
+
 # Mon Coach sur le Play Store : test fermé
 
 Rien n'est publié automatiquement. Le workflow « Appli Android » construit un fichier **AAB signé**

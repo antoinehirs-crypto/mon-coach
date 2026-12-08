@@ -2,11 +2,6 @@ name: Appli Android (sommeil via Health Connect)
 
 on:
   workflow_dispatch:
-    inputs:
-      play:
-        description: 'Construire aussi le fichier AAB signé pour le Play Store'
-        type: boolean
-        default: true
   push:
     branches: [main]
     paths:
@@ -54,7 +49,7 @@ jobs:
           # GPS (point de départ des parcours, météo) : permissions demandées par la WebView Capacitor
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' android/app/src/main/AndroidManifest.xml
           grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
-          # Icône Mon Coach (au lieu de celle de Capacitor) et numéro de version croissant (exigé par le Play Store)
+          # Icône Mon Coach (au lieu de celle de Capacitor) et numéro de version croissant (mises à jour de l'APK)
           cp -r android-res/. android/app/src/main/res/
           sed -i 's#<color name="ic_launcher_background">.*</color>#<color name="ic_launcher_background">\#22453B</color>#' android/app/src/main/res/values/ic_launcher_background.xml
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$(node -p "require('./package.json').version").${{ github.run_number }}\"/" android/app/build.gradle
@@ -87,34 +82,3 @@ jobs:
           gh release delete android --yes --cleanup-tag 2>/dev/null || true
           gh release create android mon-coach.apk --title "Mon Coach Android" --notes "Appli Android : ouvre Mon Coach et lit le sommeil, la VFC et la FC repos dans Health Connect (Samsung Health, Garmin Connect, COROS). Installation : télécharge mon-coach.apk sur ton téléphone et autorise l'installation."
 
-      # ---- Play Store (test fermé) : AAB signé avec la clé d'envoi. Rien n'est publié : le fichier est déposé
-      # comme artefact du workflow, à téléverser à la main dans la Play Console (docs/PLAY-STORE.md).
-      - name: Clé d'envoi Play Store
-        id: up
-        env:
-          UPLOAD_KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$UPLOAD_KS" ]; then echo "$UPLOAD_KS" | base64 -d > "$RUNNER_TEMP/upload.jks"; echo "ok=1" >> "$GITHUB_OUTPUT"
-          else echo "Pas de secret ANDROID_UPLOAD_KEYSTORE_B64 : AAB non construit (voir docs/PLAY-STORE.md)."; fi
-      - name: Compiler l'AAB signé
-        if: ${{ steps.up.outputs.ok == '1' && (github.event_name != 'workflow_dispatch' || inputs.play) }}
-        working-directory: android
-        env:
-          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: |
-          ./gradlew bundleRelease --no-daemon \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
-            -Pandroid.injected.signing.store.password="$KS_PASS" \
-            -Pandroid.injected.signing.key.alias="${KEY_ALIAS:-upload}" \
-            -Pandroid.injected.signing.key.password="${KEY_PASS:-$KS_PASS}"
-          cp app/build/outputs/bundle/release/app-release.aab ../mon-coach-${{ github.run_number }}.aab
-          rm -f "$RUNNER_TEMP/upload.jks"
-      - name: Déposer l'AAB (artefact, 30 jours)
-        if: ${{ steps.up.outputs.ok == '1' && (github.event_name != 'workflow_dispatch' || inputs.play) }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: mon-coach-play-${{ github.run_number }}
-          path: mon-coach-${{ github.run_number }}.aab
-          retention-days: 30
