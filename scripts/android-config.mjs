@@ -7,7 +7,7 @@ writeFileSync('capacitor.config.json', JSON.stringify({
   appId: 'fr.moncoach.app',
   appName: 'Mon Coach',
   webDir: 'dist',
-  server: { url, cleartext: false, allowNavigation: ['www.strava.com', 'strava.com', '*.supabase.co'] },
+  server: { url, cleartext: false, allowNavigation: ['www.strava.com', 'strava.com', '*.workers.dev'] },
   android: { allowMixedContent: false },
 }, null, 2));
 console.log('capacitor.config.json ->', url);

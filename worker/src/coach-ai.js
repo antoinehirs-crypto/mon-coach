@@ -1,15 +1,6 @@
-// Coach IA, 100 % gratuit par défaut, avec un ordre de repli :
-//   1. Gemini 2.5 Pro (offre gratuite de Google AI Studio, GEMINI_API_KEY ; quota quotidien limité)
-//   2. Gemini 2.5 Flash (même clé, quota gratuit plus large)
-//   3. Groq (GROQ_API_KEY, gratuit : Llama 3.3 70B par défaut, GROQ_MODEL pour changer)
-//   4. sinon l'appli garde ses règles intégrées.
-// Prêt mais désactivé : Claude (API Anthropic payante, ANTHROPIC_API_KEY) passerait en premier, plafonné à
-// CLAUDE_MONTHLY_USD par mois (compteur partagé, table ai_usage). Sans clé posée, il n'est jamais appelé.
-// Même principe pour Gemini Pro payant : GEMINI_PRO_MONTHLY_USD plafonne la dépense si la facturation Google est activée.
-// Sans aucune clé : {error:"ia_non_configuree"}.
-//
-import Anthropic from 'npm:@anthropic-ai/sdk';
-import { cors, json, requireUser } from '../_shared/util.ts';
+// Coach IA, 100 % gratuit : Gemini 2.5 Pro (offre gratuite) → Gemini 2.5 Flash → Groq (Llama) → sinon l'appli garde ses règles.
+// Aucune API payante. Sans clé : {error:"ia_non_configuree"}.
+import { json, readJSON, now, J } from './util.js';
 
 const RULES = `Principes non négociables :
 - Entraînement polarisé (~80 % facile Z1-Z2, ~20 % intense), +10 % de volume max d'une semaine à l'autre, semaine allégée toutes les 3-4 semaines.
@@ -39,7 +30,7 @@ const seance = { type: 'object', additionalProperties: false, required: ['niveau
   blocs: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['repeat', 'steps'], properties: { repeat: { type: 'integer' }, steps: { type: 'array', items: step } } } } } };
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['analyse', 'seances'], properties: { analyse: { type: 'string' }, seances: { type: 'array', items: seance } } };
 
-function taskPrompt(body: Record<string, unknown>): string {
+function taskPrompt(body) {
   const facts = JSON.stringify(body.facts || {});
   const demande = String(body.demande || '').slice(0, 600);
   if (body.task === 'modifier') {
@@ -48,31 +39,8 @@ function taskPrompt(body: Record<string, unknown>): string {
   return `Données de l'athlète :\n${facts}\n\n${demande ? `Il demande une séance précise : « ${demande} ». Respecte sa demande (sport, type, durée) tout en appliquant les principes.` : 'Propose LA séance du jour la plus utile.'}\n\nRends exactement 3 versions de la MÊME séance (même sport, même objectif), dans l'ordre : niveau facile (plus courte et/ou moins de répétitions, pour un jour sans temps ou sans énergie), moyen (la séance conseillée), avancé (plus de volume ou de répétitions, toujours dans les principes et le créneau). Si aujourd'hui doit être du repos ou de la récupération, les 3 versions sont de la récupération active de durées différentes (renfo/mobilité possible) et tu l'expliques. analyse : 2 à 3 phrases de coach sur la situation (charge, fatigue, prochaine course) et le choix du jour.`;
 }
 
-type Res = { text: string; cost: number };
-const num = (k: string, d: number) => { const v = parseFloat(Deno.env.get(k) || ''); return isFinite(v) ? v : d; };
 
-async function viaClaude(key: string, system: string, user: string, structured: boolean): Promise<Res> {
-  const client = new Anthropic({ apiKey: key });
-  // deno-lint-ignore no-explicit-any
-  const params: any = {
-    model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5',
-    max_tokens: 16000,
-    system,
-    messages: [{ role: 'user', content: user }],
-    output_config: { effort: structured ? 'medium' : 'low', ...(structured ? { format: { type: 'json_schema', schema: SCHEMA } } : {}) },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-  };
-  // deno-lint-ignore no-explicit-any
-  const r: any = await (client.beta.messages as any).create(params);
-  if (r.stop_reason === 'refusal') throw new Error('refus');
-  // coût estimé au tarif Claude Opus 5.5 (4 $ / 20 $ par million de jetons) ; ajustable si autre modèle
-  const cost = (r.usage?.input_tokens || 0) * num('CLAUDE_USD_PER_MTOK_IN', 4) / 1e6 + (r.usage?.output_tokens || 0) * num('CLAUDE_USD_PER_MTOK_OUT', 20) / 1e6;
-  // deno-lint-ignore no-explicit-any
-  return { text: (r.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join(''), cost };
-}
-
-const gemini = (model: string, inUsd: number, outUsd: number) => async (key: string, system: string, user: string, structured: boolean): Promise<Res> => {
+const gemini = model => async (key, system, user, structured) => {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -84,75 +52,58 @@ const gemini = (model: string, inUsd: number, outUsd: number) => async (key: str
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d?.error?.message || String(r.status));
-  const u = d.usageMetadata || {};
-  const cost = (u.promptTokenCount || 0) * inUsd / 1e6 + ((u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)) * outUsd / 1e6;
-  return { text: (d.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join(''), cost };
+  return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
 };
 
-async function viaGroq(key: string, system: string, user: string, structured: boolean): Promise<Res> {
+const groq = model => async (key, system, user, structured) => {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile',
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user + (structured ? `\n\nRéponds uniquement en JSON conforme à ce schéma : ${JSON.stringify(SCHEMA)}` : '') }],
-      temperature: structured ? 0.4 : 0.6, max_tokens: 8000,
-      ...(structured ? { response_format: { type: 'json_object' } } : {}),
+      model, messages: [{ role: 'system', content: system }, { role: 'user', content: user + (structured ? `\n\nRéponds uniquement en JSON conforme à ce schéma : ${JSON.stringify(SCHEMA)}` : '') }],
+      temperature: structured ? 0.4 : 0.6, max_tokens: 8000, ...(structured ? { response_format: { type: 'json_object' } } : {}),
     }),
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d?.error?.message || String(r.status));
-  return { text: d.choices?.[0]?.message?.content || '', cost: 0 };
-}
+  return d.choices?.[0]?.message?.content || '';
+};
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const claudeKey = Deno.env.get('ANTHROPIC_API_KEY'), geminiKey = Deno.env.get('GEMINI_API_KEY'), groqKey = Deno.env.get('GROQ_API_KEY');
-  if (!claudeKey && !geminiKey && !groqKey) return json({ error: 'ia_non_configuree' }, 200);
-  const auth = await requireUser(req);
-  if (auth instanceof Response) return auth;
-  const body = await req.json().catch(() => ({}));
-
+export async function coachAI(req, env, a) {
+  const geminiKey = env.GEMINI_API_KEY, groqKey = env.GROQ_API_KEY;
+  if (!geminiKey && !groqKey) return json({ error: 'ia_non_configuree' }, 200);
+  const body = await readJSON(req), uid = a.user.id;
   // quota quotidien par utilisateur
-  const limit = +(Deno.env.get('AI_DAILY_LIMIT') || 25), day = new Date().toISOString().slice(0, 10);
-  const { data: u } = await auth.db.from('kv').select('value').eq('user_id', auth.user.id).eq('key', 'ai_usage').maybeSingle();
-  const used = u?.value?.date === day ? +u.value.n || 0 : 0;
+  const limit = +(env.AI_DAILY_LIMIT || 25), day = now().slice(0, 10);
+  const u = J.parse((await env.DB.prepare("SELECT value FROM kv WHERE user_id = ? AND key = 'ai_usage'").bind(uid).first())?.value, {}) || {};
+  const used = u.date === day ? +u.n || 0 : 0;
   if (used >= limit) return json({ error: 'quota_ia', detail: `Limite de ${limit} demandes au coach IA atteinte pour aujourd'hui.` }, 429);
-  await auth.db.from('kv').upsert({ user_id: auth.user.id, key: 'ai_usage', value: { date: day, n: used + 1 }, updated_at: new Date().toISOString() });
+  await env.DB.prepare("INSERT INTO kv (user_id, key, value, updated_at) VALUES (?, 'ai_usage', ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(uid, J.str({ date: day, n: used + 1 }), now()).run();
 
   const structured = body.task === 'seance' || body.task === 'modifier';
-  let system: string, user: string;
+  let system, user;
   if (structured) { system = SYSTEM; user = taskPrompt(body); }
   else {
     user = String(body.prompt || '').slice(0, 60000);
     if (!user) return json({ error: 'prompt_vide' }, 400);
     system = 'Tu es un entraîneur d\'endurance expert (natation, vélo, course, triathlon). Conseils sportifs uniquement, jamais d\'avis médical.\n' + RULES;
   }
-
-  // fournisseurs dans l'ordre, avec leur plafond mensuel (Infinity = pas de plafond : offre gratuite)
-  const month = day.slice(0, 7);
-  const tries: { name: string; key?: string; cap: number; call: (k: string, s: string, u: string, j: boolean) => Promise<Res> }[] = [
-    { name: 'claude', key: claudeKey, cap: num('CLAUDE_MONTHLY_USD', 5), call: viaClaude },
-    { name: 'gemini-pro', key: geminiKey, cap: num('GEMINI_PRO_MONTHLY_USD', Infinity), call: gemini(Deno.env.get('GEMINI_PRO_MODEL') || 'gemini-2.5-pro', 1.25, 10) },
-    { name: 'gemini', key: geminiKey, cap: Infinity, call: gemini(Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash', 0, 0) },
-    { name: 'groq', key: groqKey, cap: Infinity, call: viaGroq },
+  const tries = [
+    { name: 'gemini-pro', key: geminiKey, call: gemini(env.GEMINI_PRO_MODEL || 'gemini-2.5-pro') },
+    { name: 'gemini', key: geminiKey, call: gemini(env.GEMINI_MODEL || 'gemini-2.5-flash') },
+    { name: 'groq', key: groqKey, call: groq(env.GROQ_MODEL || 'llama-3.3-70b-versatile') },
   ];
-  const { data: rows, error: usageErr } = await auth.db.from('ai_usage').select('provider,calls,cost_usd').eq('month', month);
-  const spent = (p: string) => +((rows || []).find((r: { provider: string }) => r.provider === p)?.cost_usd || 0);
-  const errs: string[] = [];
+  const errs = [], month = day.slice(0, 7);
   for (const t of tries) {
-    if (!t.key || t.cap <= 0) continue;
-    // fournisseur payant : on ne l'utilise que si le compteur est lisible et sous le plafond
-    if (isFinite(t.cap) && (usageErr || spent(t.name) >= t.cap)) { errs.push(t.name + ' : ' + (usageErr ? 'compteur indisponible' : 'plafond du mois atteint')); continue; }
+    if (!t.key) continue;
     try {
-      const r = await t.call(t.key, system, user, structured || !!body.json);
-      const row = (rows || []).find((x: { provider: string }) => x.provider === t.name) as { calls: number; cost_usd: number } | undefined;
-      await auth.db.from('ai_usage').upsert({ month, provider: t.name, calls: (row?.calls || 0) + 1, cost_usd: +(spent(t.name) + r.cost).toFixed(4), updated_at: new Date().toISOString() });
-      if (!structured) return json({ text: r.text, ia: t.name });
-      const out = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-      if (!Array.isArray(out.seances) || !out.seances.length) throw new Error('réponse vide');
-      return json({ ...out, ia: t.name });
-    } catch (e) { errs.push(t.name + ' : ' + (e instanceof Error ? e.message : String(e))); }
+      const text = await t.call(t.key, system, user, structured || !!body.json);
+      await env.DB.prepare('INSERT INTO ai_usage (month, provider, calls, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(month, provider) DO UPDATE SET calls = calls + 1, updated_at = excluded.updated_at').bind(month, t.name, now()).run();
+      if (!structured) return json({ text, ia: t.name });
+      const o = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+      if (!Array.isArray(o.seances) || !o.seances.length) throw new Error('réponse vide');
+      return json({ ...o, ia: t.name });
+    } catch (e) { errs.push(t.name + ' : ' + (e?.message || String(e))); }
   }
   return json({ error: 'ia_erreur', detail: errs.join(' · ') }, 502);
-});
+}

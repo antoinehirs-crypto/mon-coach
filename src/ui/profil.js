@@ -72,6 +72,12 @@ function drawProfile() {
   $('#meEmail').textContent = user?.email || '';
 }
 $('#logoutBtn').onclick = $('#blockedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('#chgPw').onclick = e => {
+  e.preventDefault();
+  $('#dlgBody').innerHTML = `<h3>Nouveau mot de passe</h3><input id="npw" type="password" minlength="6" autocomplete="new-password"><p class="err" id="npwErr"></p><button class="btn pri full" id="npwOk" style="margin-top:10px">Enregistrer</button>`;
+  $('#dlg').showModal();
+  $('#npwOk').onclick = async () => { const { error } = await sb.auth.updateUser({ password: $('#npw').value }); if (error) $('#npwErr').textContent = error.message; else { $('#dlg').close(); toast('Mot de passe changé.'); } };
+};
 $('#delAccount').onclick = e => {
   e.preventDefault();
   $('#dlgBody').innerHTML = `<h3>Supprimer ton compte ?</h3><p class="small">Ton profil, ton plan, ton agenda, tes activités Strava importées et tes données de sommeil sont effacés pour de bon, et l'accès Strava est révoqué. Impossible de revenir en arrière.</p>

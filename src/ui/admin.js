@@ -55,8 +55,9 @@ function drawAdmin() {
   });
   $('#admList').querySelectorAll('[data-msg]').forEach(b => b.onclick = () => {
     const m = MEM.find(x => x.id === b.dataset.msg);
-    $('#dlgBody').innerHTML = `<h3>Message pour ${esc(m.prenom || 'cet inscrit')}</h3><p class="small mut">Il s'affiche en haut de son écran Aujourd'hui. Laisse vide pour l'effacer.</p><textarea id="admNote" rows="4">${esc(m.note || '')}</textarea><label for="admMotif">Motif affiché si suspendu</label><input id="admMotif" value="${esc(m.motif || '')}"><button class="btn pri" id="admSave" style="margin-top:10px">Enregistrer</button>`;
+    $('#dlgBody').innerHTML = `<h3>Message pour ${esc(m.prenom || 'cet inscrit')}</h3><p class="small mut">Il s'affiche en haut de son écran Aujourd'hui. Laisse vide pour l'effacer.</p><textarea id="admNote" rows="4">${esc(m.note || '')}</textarea><label for="admMotif">Motif affiché si suspendu</label><input id="admMotif" value="${esc(m.motif || '')}"><button class="btn pri" id="admSave" style="margin-top:10px">Enregistrer</button><hr style="border:0;border-top:1px solid var(--line);margin:16px 0 10px"><p class="small mut" style="margin:0 0 6px">Mot de passe oublié ? Donne-lui un mot de passe provisoire (ses autres sessions sont fermées).</p><button class="btn sm" id="admReset">Créer un mot de passe provisoire</button><p class="small" id="admResetOut"></p>`;
     $('#dlg').showModal(); $('#admSave').onclick = async () => { const { error } = await sb.from('profiles').update({ note: $('#admNote').value.trim(), motif: $('#admMotif').value.trim() }).eq('id', m.id); if (error) $('#admSave').textContent = 'Refusé'; else { $('#dlg').close(); loadAdmin(); } };
+    $('#admReset').onclick = async () => { try { const r = await sb.adminReset(m.id); $('#admResetOut').innerHTML = `Mot de passe provisoire : <b class="mono">${esc(r.temp)}</b>. Envoie-le-lui ; il pourra le changer dans Profil.`; } catch (e) { $('#admResetOut').textContent = 'Refusé : ' + e.message; } };
   });
 }
 
