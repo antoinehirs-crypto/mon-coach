@@ -1,0 +1,14 @@
+# Serveur Mon Coach (Cloudflare Workers, offre gratuite). Déployé par .github/workflows/deploy.yml.
+name = "mon-coach-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+STRAVA_CLIENT_ID = "300740"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mon-coach"
+database_id = "REMPLACE_PAR_LE_DEPLOIEMENT"
+migrations_dir = "migrations"

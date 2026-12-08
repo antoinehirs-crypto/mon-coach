@@ -1,6 +1,6 @@
 # Mettre Mon Coach en ligne (gratuit)
 
-Tout est gratuit : **GitHub Pages** héberge le site, et **Supabase** fournit les comptes, la base de données et les fonctions serveur. L'appli Android est compilée par GitHub.
+Tout est gratuit : **GitHub Pages** héberge le site, et **Cloudflare** (Workers + D1) fournit les comptes, la base de données et les fonctions serveur. L'appli Android est compilée par GitHub.
 Compte environ 20 minutes. Les clés se collent à **un seul endroit** : les réglages du dépôt GitHub. Ne les envoie jamais dans une discussion.
 
 ---
@@ -12,16 +12,8 @@ Le code est déjà dans `antoinehirs-crypto/mon-coach`. Il reste deux réglages 
 
 L'adresse de l'appli sera : `https://antoinehirs-crypto.github.io/mon-coach/`
 
-## 2. Supabase : comptes et base de données
-1. Inscris-toi sur https://supabase.com (offre Free), puis clique sur **New project** :
-   - Nom : `mon-coach`, région : **West EU (Paris)**.
-   - **Database password** : génère-le et garde-le (→ `SUPABASE_DB_PASSWORD`).
-2. Dans **Project Settings → General**, copie le **Project ID**, par exemple `abcdxyz…` (→ `SUPABASE_PROJECT_REF`).
-3. Dans **Project Settings → API Keys**, copie la clé **publishable** (`sb_publishable_…`) ou, à défaut, la clé `anon` (→ `SUPABASE_ANON_KEY`). Cette clé est publique, ce n'est pas grave.
-4. Clique sur ton avatar (en haut à droite), puis **Account → Access Tokens → Generate new token**, avec le nom « github » (→ `SUPABASE_ACCESS_TOKEN`).
-
-> Les réglages d'authentification (adresse du site, inscription sans e-mail de confirmation) sont appliqués automatiquement au déploiement. Sans eux, tes amis ne pourraient pas s'inscrire, car l'envoi d'e-mails gratuit de Supabase ne marche que pour toi.
-> Un projet Free est mis en pause après 7 jours **sans aucune visite**. Il suffit de le relancer depuis le tableau de bord.
+## 2. Cloudflare : comptes, base et serveur
+Suis [CLOUDFLARE.md](CLOUDFLARE.md), étapes 1 et 2 : compte gratuit sans carte, sous-domaine `workers.dev`, Account ID et jeton (sans expiration).
 
 ## 3. Strava : l'appli API
 1. Va sur https://www.strava.com/settings/api et crée une application :
@@ -37,27 +29,22 @@ Sans IA, l'onglet Coach fonctionne déjà avec les règles intégrées (3 niveau
 2. **Groq** (Llama 3.3 70B) : crée un compte sur https://console.groq.com puis une clé dans *API Keys* (→ `GROQ_API_KEY`).
 3. Si aucune IA ne répond (quota du jour atteint), l'appli reprend ses règles intégrées.
 
-Chaque utilisateur est limité à 25 demandes IA par jour (variable `AI_DAILY_LIMIT` pour changer).
-Option payante, désactivée par défaut : `ANTHROPIC_API_KEY` (API Claude, facturée à part de l'abonnement Claude) passerait en premier, plafonnée à `CLAUDE_MONTHLY_USD` dollars par mois (5 par défaut).
+Chaque utilisateur est limité à 25 demandes IA par jour.
 
 ## 5. Coller les clés dans GitHub
 Dans le dépôt, va dans **Settings → Secrets and variables → Actions**.
 
-Onglet **Variables** → *New repository variable* :
-| Nom | Valeur |
-|---|---|
-| `SUPABASE_PROJECT_REF` | l'ID du projet (étape 2.2) |
-| `SUPABASE_ANON_KEY` | la clé publishable (étape 2.3) |
-
 Onglet **Secrets** → *New repository secret* :
 | Nom | Valeur |
 |---|---|
-| `SUPABASE_ACCESS_TOKEN` | étape 2.4 |
-| `SUPABASE_DB_PASSWORD` | étape 2.1 |
+| `CLOUDFLARE_API_TOKEN` | étape 2 |
+| `CLOUDFLARE_ACCOUNT_ID` | étape 2 |
 | `STRAVA_CLIENT_ID` | étape 3.2 |
 | `STRAVA_CLIENT_SECRET` | étape 3.2 |
 | `GEMINI_API_KEY` | facultatif, étape 4 |
 | `GROQ_API_KEY` | facultatif, étape 4 |
+
+Facultatif, onglet **Variables** : `API_URL` = l'adresse du serveur (`https://mon-coach-api.<sous-domaine>.workers.dev`), utilisée par l'APK.
 
 ## 6. Lancer le déploiement
 1. Onglet **Actions → « Déployer Mon Coach » → Run workflow**. Compte 2 à 3 minutes : deux coches vertes = c'est en ligne.

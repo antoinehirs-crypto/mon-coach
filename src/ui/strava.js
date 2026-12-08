@@ -29,7 +29,12 @@ async function loadActivities() {
 async function stravaStatus() { try { setG({ strava: await fn('strava-connect', { method: 'GET' }) }); } catch (e) { setG({ strava: { connected: false, error: e.message } }); } }
 async function syncStrava(silent) {
   if (!strava?.connected) return;
-  try { const r = await fn('strava-sync', { body: {} }); await loadActivities(); await stravaStatus(); if (!silent) toast(r.count + ' activités lues sur Strava.'); }
+  try {
+    // Le serveur importe 100 activités par appel (limite de calcul de l'offre gratuite) : on enchaîne les pages.
+    let r, n = 0, page = 1;
+    do { r = await fn('strava-sync', { body: { page } }); n += r.count || 0; page++; } while (r.more && page <= 15);
+    await loadActivities(); await stravaStatus(); if (!silent) toast(n + ' activités lues sur Strava.');
+  }
   catch (e) { if (e.code !== 'limite_strava') logError('synchro Strava', e); if (!silent) toast(msgErreur(e, 'Strava')); }
 }
 async function connectStrava(force) {

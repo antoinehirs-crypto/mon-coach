@@ -1,12 +1,13 @@
 // Démarrage : session, chargement des données, liens reçus par e-mail.
+import { migrateOld } from '../migrate.js';
 import { sb, configured } from '../supa.js';
-import { flushErrors } from '../errlog.js';
+import { flushErrors, logError } from '../errlog.js';
 import { pushSummary } from './admin.js';
 import { S, isAdmin, loadAll, me, save, setG, user } from './core.js';
 import { loadHealth } from './forme.js';
 import { route } from './nav.js';
 import { openOnb } from './onboarding.js';
-import { autoSync, renderAll } from './rendu.js';
+import { autoSync, renderAll, toast } from './rendu.js';
 import { handleStravaReturn, loadActivities, stravaStatus } from './strava.js';
 import { $ } from './util.js';
 
@@ -21,6 +22,8 @@ async function boot() {
   flushErrors();
   const { data: prof } = await sb.from('profiles').select('*').eq('id', user.id).single();
   setG({ me: prof || {}, isAdmin: (prof || {}).role === 'admin' }); $('#admTab').hidden = !isAdmin;
+  // Reprise de l'ancienne version (une seule fois, sans bloquer si ça échoue)
+  try { const m = await migrateOld(sb); if (m?.n) toast('Données de l\'ancienne version reprises. Reconnecte Strava dans Profil → Sources.'); } catch (e) { logError('reprise', e); }
   await loadAll();
   const pend = JSON.parse(localStorage.getItem('mc_pending_profile') || 'null');
   if (!S.profile) { await save('profile', Object.assign({ prenom: me.prenom || pend?.prenom || '', sports: pend?.sports || [], onb: 1, depuis: Date.now() })); }

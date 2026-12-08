@@ -6,7 +6,7 @@
 
 <h2>Données collectées</h2>
 <ul>
-<li><b>Compte</b> : e-mail, mot de passe (chiffré par Supabase Auth), prénom, sports, objectif et repères que tu saisis (FC max, allure seuil…).</li>
+<li><b>Compte</b> : e-mail, mot de passe (jamais stocké en clair : seule une empreinte salée PBKDF2 est gardée), prénom, sports, objectif et repères que tu saisis (FC max, allure seuil…).</li>
 <li><b>Agenda</b> : les liens iCal et fichiers que tu ajoutes, et les événements lus (titre, horaires, lieu), pour placer les séances autour de tes cours et examens.</li>
 <li><b>Strava</b>, après ton autorisation : tes activités (date, sport, durée, distance, dénivelé, fréquence cardiaque, puissance) et ton profil (poids, FTP, zones).</li>
 <li><b>Santé</b>, après ton autorisation (Health Connect sur Android, Raccourci Apple Santé sur iPhone) : durée et phases du sommeil, variabilité de la fréquence cardiaque, fréquence cardiaque, fréquence cardiaque au repos, poids, VO2max. L'appli <b>lit</b> seulement ces données ; elle n'écrit rien dans Health Connect.</li>
@@ -19,7 +19,7 @@
 <p>Ces données servent uniquement à calculer ta forme du jour, ta charge d'entraînement et ton plan, et à te proposer des séances. Elles ne sont jamais utilisées pour de la publicité ni transmises à des courtiers en données. Les données Health Connect ne servent qu'à ces calculs, conformément aux règles d'utilisation de Health Connect.</p>
 
 <h2>Où sont-elles stockées, qui les voit</h2>
-<p>Les données sont stockées chez <b>Supabase</b> (serveurs à Londres, Royaume-Uni), protégées par des règles d'accès : chaque utilisateur ne voit que ses propres données. L'administrateur de l'appli voit seulement un résumé (prénom, sports, objectif, sources connectées, pourcentage de séances faites) et le journal d'erreurs.</p>
+<p>Les données sont stockées chez <b>Cloudflare</b> (serveur Workers et base de données D1), protégées par des règles d'accès : chaque utilisateur ne voit que ses propres données. L'administrateur de l'appli voit seulement un résumé (prénom, sports, objectif, sources connectées, pourcentage de séances faites) et le journal d'erreurs.</p>
 <p>Services tiers utilisés, seulement pour faire fonctionner l'appli :</p>
 <ul>
 <li><b>Strava</b> (lecture de tes activités, si tu le relies) ;</li>
@@ -37,8 +37,8 @@
 <li>retirer l'accès de Mon Coach dans Health Connect ;</li>
 <li><b>supprimer ton compte et toutes tes données</b> : dans l'appli ou sur le site, <b>Profil → « Supprimer mon compte et toutes mes données »</b>. L'effacement est immédiat et définitif, et l'accès Strava est révoqué.</li>
 </ul>
-<p>Si tu n'as plus accès à l'appli, demande la suppression à l'adresse de contact indiquée sur la fiche Google Play : elle est faite sous 30 jours.</p>
+<p>Si tu n'as plus accès à l'appli (mot de passe oublié), demande à l'administrateur un mot de passe temporaire pour pouvoir supprimer ton compte, ou demande-lui de le supprimer : c'est fait sous 30 jours.</p>
 
 <h2>Tes droits</h2>
-<p>Tu peux demander l'accès, la correction ou la suppression de tes données à la même adresse. L'appli n'est pas destinée aux moins de 16 ans.</p>
+<p>Tu peux demander l'accès, la correction ou la suppression de tes données auprès de l'administrateur de l'appli. L'appli n'est pas destinée aux moins de 16 ans.</p>
 </body></html>
