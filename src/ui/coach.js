@@ -1,4 +1,5 @@
 // Onglet Coach : séance du jour en 3 niveaux, demande libre, modification.
+import { msgErreur } from '../errors.js';
 import { fn } from '../supa.js';
 import { DAYS, disciplinesOf } from '../planner.js';
 import { repack, setStepMin, addExtra, fromAI, toZwo } from '../sessions.js';
@@ -65,7 +66,7 @@ async function coachAI(force) {
     if (list.length) { const c = {}; Object.keys(cache).filter(k => k.startsWith(dkey(new Date()).slice(0, 7))).slice(-6).forEach(k => c[k] = cache[k]); c[key] = { seances: list, analyse: r.analyse || '', ia: r.ia, at: Date.now() }; await save('coachai', c); }
   } catch (e) {
     if (e.code === 'ia_non_configuree') aiOff = true;
-    else $('#cReqMsg').textContent = 'Coach IA indisponible (' + (e.code === 'quota_ia' ? 'limite du jour atteinte' : e.message) + ') : séances des règles intégrées.';
+    else $('#cReqMsg').textContent = e.code === 'quota_ia' || e.code === 'ia_erreur' ? msgErreur(e) : 'Coach IA indisponible (' + msgErreur(e) + ') : séances des règles intégrées.';
   }
   cBusy = false; drawProps();
 }

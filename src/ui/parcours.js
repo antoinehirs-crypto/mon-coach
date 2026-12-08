@@ -1,4 +1,5 @@
 // Parcours de course depuis la maison, GPX et envoi de la séance à la montre.
+import { msgErreur } from '../errors.js';
 import { fn } from '../supa.js';
 import { isNative } from '../health.js';
 import L_ from 'leaflet';
@@ -52,7 +53,7 @@ async function stravaRefresh() {
   if (!strava?.connected) { box.innerHTML = head + '<p class="small mut">Connecte d\'abord Strava (onglet Profil).</p>'; return; }
   if (!stravaRoutes) {
     box.innerHTML = head + '<p class="small mut">Lecture de tes itinéraires Strava…</p>';
-    try { stravaRoutes = (await fn('strava-routes', { method: 'GET' })).routes; } catch (e) { stravaRoutes = null; box.innerHTML = head + `<p class="small">Strava : ${esc(e.message)}</p>`; $('#rsReload').onclick = () => { stravaRoutes = null; stravaRefresh(); }; return; }
+    try { stravaRoutes = (await fn('strava-routes', { method: 'GET' })).routes; } catch (e) { stravaRoutes = null; box.innerHTML = head + `<p class="small">${esc(msgErreur(e, 'Strava'))}</p>`; $('#rsReload').onclick = () => { stravaRoutes = null; stravaRefresh(); }; return; }
     if (rState !== st || st.src !== 'strava') return;
   }
   const list = stravaRoutes.filter(r => r.type !== 'ride').sort((a, b) => Math.abs(a.km - target) - Math.abs(b.km - target));
@@ -75,7 +76,7 @@ async function stravaRefresh() {
       $('#rInfo').innerHTML = `Itinéraire Strava <b>${esc(meta.name)}</b> : ${meta.km} km, ${meta.dplus} m de D+.`;
       $('#rMap').hidden = false;
       const s0 = coords[0]; drawRunMap(S.profile?.home || { lat: s0[1], lon: s0[0] }, st.route); $('#rGpx').disabled = false;
-    } catch (e) { $('#rInfo').textContent = 'Strava : ' + e.message; }
+    } catch (e) { $('#rInfo').textContent = msgErreur(e, 'Strava'); }
   });
 }
 function homeBox() {
@@ -159,7 +160,7 @@ async function watchBox(b, w, date) {
     b.querySelector('[data-w=send]').onclick = async e => {
       const bt = e.currentTarget; bt.disabled = true;
       try { await fn('intervals-push', { body: { date: dkey(date), type: w.type || 'Run', name: 'Mon Coach · ' + w.titre, description: w.icu, uid: 'moncoach-' + dkey(date) + '-' + (w.type || 'Run') } }); bt.textContent = '✓ Envoyée'; toast('Séance envoyée. Synchronise l\'appli COROS ou Garmin Connect pour la voir sur la montre.'); }
-      catch (err) { toast('Envoi : ' + err.message); bt.disabled = false; }
+      catch (err) { toast(msgErreur(err, 'Envoi')); bt.disabled = false; }
     };
     b.querySelector('[data-w=off]').onclick = async e => { e.preventDefault(); await fn('intervals-push', { body: { action: 'forget' } }); icuState = null; again(); };
   } else {
@@ -168,7 +169,7 @@ async function watchBox(b, w, date) {
       <li>Colle-la ici, puis « Relier ».</li></ol>
       <div class="row" style="margin-top:6px"><input data-w="key" type="password" autocomplete="off" placeholder="Clé API intervals.icu" style="flex:1 1 180px"><button class="btn sm" data-w="save">Relier</button></div></details>
       <button class="btn full" data-w="copy" style="margin-top:8px">Copier la séance (pour la créer à la main)</button>`;
-    b.querySelector('[data-w=save]').onclick = async e => { const bt = e.currentTarget; try { bt.disabled = true; await fn('intervals-push', { body: { action: 'save', key: b.querySelector('[data-w=key]').value } }); icuState = null; toast('Montre reliée via intervals.icu.'); again(); } catch (err) { toast(err.code === 'cle_refusee' ? 'Clé refusée par intervals.icu.' : 'Erreur : ' + err.message); bt.disabled = false; } };
+    b.querySelector('[data-w=save]').onclick = async e => { const bt = e.currentTarget; try { bt.disabled = true; await fn('intervals-push', { body: { action: 'save', key: b.querySelector('[data-w=key]').value } }); icuState = null; toast('Montre reliée via intervals.icu.'); again(); } catch (err) { toast(msgErreur(err)); bt.disabled = false; } };
     b.querySelector('[data-w=copy]').onclick = async () => { try { await navigator.clipboard.writeText(w.titre + '\n' + (w.texte || '')); toast('Séance copiée.'); } catch (e) { toast('Copie impossible.'); } };
   }
 }

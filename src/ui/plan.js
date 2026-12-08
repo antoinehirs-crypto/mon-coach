@@ -1,4 +1,5 @@
 // Plan de la semaine : génération, affichage, propositions de séance.
+import { msgErreur } from '../errors.js';
 import { buildPlan, DAYS } from '../planner.js';
 import { makeSession } from '../sessions.js';
 import { freeWindows } from '../propose.js';
@@ -41,7 +42,7 @@ $('#genBtn').onclick = async () => {
     const fixed = weekStatus(0).map(x => ({ dayIndex: x.slot.d, slot: x.slot, final: x.final }));
     const p = buildPlan({ profile: effProfile(), days, fixed, rule: loadRule(), stravaWeeks: data?.weeks, readiness: readiness() });
     p.semaine = wk; p.done = {}; assignTimes(p); await save('plan', p); renderAll(); pushSummary();
-  } catch (e) { $('#genErr').textContent = 'Impossible de générer le plan : ' + e.message; }
+  } catch (e) { $('#genErr').textContent = 'Impossible de générer le plan : ' + msgErreur(e); }
   $('#genBtn').disabled = false;
 };
 const dayOf = (p, i) => (p.jours || []).find(x => (x.jour || '').toLowerCase() === DAYS[i].toLowerCase()) || (p.jours || [])[i] || { seances: [] };

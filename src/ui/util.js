@@ -5,6 +5,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const APP_URL = location.origin + location.pathname;
 const APK_URL = import.meta.env.VITE_APK_URL || '';
 const FN_BASE = (import.meta.env.VITE_SUPABASE_URL || '') + '/functions/v1/health-ingest';
+/** Écran vide : une phrase qui explique + un bouton qui règle le problème (data-go, géré dans rendu.js). */
+const emptyState = (txt, go, label) => `<div class="empty"><p class="small">${txt}</p>${go ? `<button class="btn sm pri" data-go="${go}">${label}</button>` : ''}</div>`;
 const SPORTS = ['Course à pied', 'Trail', 'Triathlon', 'Vélo route', 'VTT / Gravel', 'Natation', 'Musculation', 'CrossFit / Hyrox', 'Football', 'Basket', 'Rugby', 'Handball', 'Volley', 'Tennis / Padel', 'Badminton', 'Escalade', 'Ski / Ski de fond', 'Aviron', 'Boxe / Combat', 'Danse', 'Randonnée / Marche', 'Autre'];
 
 /* ---------- dates ---------- */
@@ -17,4 +19,4 @@ const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); retu
 const ago = t => { if (!t) return null; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'à l\'instant' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' j'; };
 const fmtH = h => Math.floor(h) + 'h' + p2(Math.round(h % 1 * 60));
 
-export { $, APK_URL, APP_URL, FN_BASE, SPORTS, addD, ago, dkey, esc, fmtH, hm, monday, p2, today };
+export { emptyState, $, APK_URL, APP_URL, FN_BASE, SPORTS, addD, ago, dkey, esc, fmtH, hm, monday, p2, today };

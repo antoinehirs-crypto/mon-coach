@@ -63,6 +63,9 @@ export function propose(c) {
 
   // --- séances d'avant et d'après
   const acts = c.acts || [];
+  // Sans historique (Strava pas relié ou vide), on ne tire aucune conclusion des 7 derniers jours.
+  const noHist = !acts.length;
+  if (noHist) ctx.push('Pas d\'historique Strava : séances prudentes');
   const yk = dk(new Date(d0.getTime() - 864e5));
   const yActs = acts.filter(a => (a.start_local || '').slice(0, 10) === yk);
   const yHard = yActs.some(a => isHardAct(a, fcmax) || isLongAct(a)) || (c.planPrev || []).some(s => hardSes(s) || longSes(s));
@@ -176,11 +179,12 @@ export function propose(c) {
   } else {
     const kind = ranked[0];
     let type = 'facile'; const why = [];
-    if (hardOk && nHard < nQual) { type = 'qualite'; why.push(`Séance clé : ${nHard} séance(s) intense(s) sur 7 jours, il en faut ${nQual} (polarisé 80/20)`); }
+    if (noHist) why.push('Sans historique d\'entraînement, on commence par de l\'endurance facile. Relie Strava pour des séances sur mesure');
+    else if (hardOk && nHard < nQual) { type = 'qualite'; why.push(`Séance clé : ${nHard} séance(s) intense(s) sur 7 jours, il en faut ${nQual} (polarisé 80/20)`); }
     else if (!block.length && weekend && !longDone && best >= 100) { type = 'long'; why.push('Pas de sortie longue cette semaine : c\'est le bon jour'); }
     else why.push(block.length ? 'Facile : ' + block.join(', ') : 'Endurance facile : la base du polarisé');
     if (kind === goal) why.push('Priorité à ton objectif');
-    else if (tally[kind] <= 0) why.push(`Pas de ${NOM[kind]} depuis 7 jours`);
+    else if (!noHist && tally[kind] <= 0) why.push(`Pas de ${NOM[kind]} depuis 7 jours`);
     const base = type === 'qualite' ? (beginner ? 45 : 60) : type === 'long' ? (kind === 'bike' ? 120 : 90) : 45;
     options.push(make(kind, type, cap(base), why));
   }
@@ -191,7 +195,7 @@ export function propose(c) {
   let alt = ranked.find(k => k !== first.sport && (!badOut || k === 'swim')) || ranked.find(k => k !== first.sport);
   if (alt) {
     const win2 = wins[1] && wins[1][1] - wins[1][0] >= 45 ? wins[1] : wins[0];
-    options.push(make(alt, 'facile', cap(45), [badOut && alt === 'swim' ? 'Météo pas terrible : la piscine est à l\'abri' : `Pour varier : ${NOM[alt]} en endurance`, tally[alt] <= 30 ? `Peu de ${NOM[alt]} ces 7 derniers jours` : 'Garde l\'équilibre entre les disciplines'], win2));
+    options.push(make(alt, 'facile', cap(45), [badOut && alt === 'swim' ? 'Météo pas terrible : la piscine est à l\'abri' : `Pour varier : ${NOM[alt]} en endurance`, !noHist && tally[alt] <= 30 ? `Peu de ${NOM[alt]} ces 7 derniers jours` : 'Garde l\'équilibre entre les disciplines'], win2));
   }
 
   // 3) la version courte, pour un jour sans temps ou sans énergie

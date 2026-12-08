@@ -1,4 +1,5 @@
 // Forme du jour : sommeil/VFC (Health Connect), check-in, score /100.
+import { msgErreur } from '../errors.js';
 import { sb } from '../supa.js';
 import { isNative, healthAvailable, connectHealth, syncHealth, readExtras, openHealthSettings, healthDenied } from '../health.js';
 import { logError } from '../errlog.js';
@@ -77,7 +78,7 @@ async function nativeHealthSync(silent) {
     await save('auto', Object.assign({}, S.auto, ex, { at: Date.now(), hc: { at: Date.now(), src: r.src, counts: r.counts, denied, err, n: r.n } }));
     if (err) throw new Error(err);
     if (!silent) toast(r.n ? `${r.n} jours lus dans Health Connect${r.src.sleep ? ' (sommeil : ' + r.src.sleep + ')' : ''}.` : 'Rien trouvé dans Health Connect : regarde les étapes sous « Nuit et récupération ».');
-  } catch (e) { if (!silent) toast('Health Connect : ' + e.message); }
+  } catch (e) { if (!silent) toast(msgErreur(e, 'Health Connect')); }
 }
 
 /* ---------- check-in ---------- */

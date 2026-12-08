@@ -1,4 +1,5 @@
 // Coach IA (questions libres) et bilan de la semaine.
+import { msgErreur } from '../errors.js';
 import { fn } from '../supa.js';
 import { logError } from '../errlog.js';
 import { S, chat } from './core.js';
@@ -19,7 +20,7 @@ $('#askBtn').onclick = async () => {
   const box = document.createElement('div'); box.className = 'msg'; box.textContent = '…'; $('#ans').prepend(box); $('#ans').prepend(meEl); $('#q').value = ''; $('#askBtn').disabled = true;
   const hist = chat.slice(-4).map(c => 'Athlète : ' + c.q + '\nCoach : ' + c.a).join('\n');
   try { box.textContent = await ai(`Tu es l'entraîneur personnel de cet athlète (tous sports). Réponds en français, concret, chiffré, 150 mots max.\n${RULES}\nDonnées : ${JSON.stringify(ctx())}\n${hist ? 'Échange précédent :\n' + hist + '\n' : ''}Question : ${q}`); }
-  catch (e) { box.textContent = e.code === 'ia_non_configuree' ? 'Le coach IA n\'est pas encore activé sur cette appli (clé Gemini gratuite à ajouter côté serveur). Le plan de la semaine fonctionne sans.' : 'Erreur : ' + e.message; }
+  catch (e) { box.textContent = msgErreur(e, 'Coach IA'); }
   chat.push({ q, a: box.textContent }); $('#askBtn').disabled = false;
 };
 $('#bilanBtn').onclick = async () => {

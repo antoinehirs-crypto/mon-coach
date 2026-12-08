@@ -1,4 +1,5 @@
 // Onglet Profil : repères (auto + saisie), profil, sources.
+import { msgErreur } from '../errors.js';
 import { sb, fn } from '../supa.js';
 import { parseICS } from '../ics.js';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -11,7 +12,7 @@ import { S, acts365, data, health, me, save, setG, strava, user } from './core.j
 import { nativeHealthSync } from './forme.js';
 import { renderAll, toast } from './rendu.js';
 import { connectStrava, stravaStatus } from './strava.js';
-import { $, APK_URL, APP_URL, FN_BASE, SPORTS, ago, esc } from './util.js';
+import { $, APK_URL, APP_URL, FN_BASE, SPORTS, ago, emptyState, esc } from './util.js';
 
 /* ---------- repères : auto (Strava, montre) + saisie qui corrige ---------- */
 function refsInfo() {
@@ -56,7 +57,7 @@ function refsHTML() {
   const scope = strava?.connected && strava.athlete && strava.athlete.profile_scope === false;
   const items = REFS.filter(([k]) => R[k]).map(([k, l, u]) => { const x = R[k]; return `<div class="refi"><div class="small mut">${esc(l)}</div><div class="v">${esc(x.v)} <small>${esc(u)}</small></div><div class="small"><span class="badge ${x.src === 'manuel' ? 'n' : 'ok'}">${esc(SRC_LABEL[x.src])}</span> <span class="mut">${esc(x.note)}</span></div></div>`; }).join('');
   return `<div class="card refs" style="margin:0;grid-column:1/-1"><div class="row sp"><b>Mes repères</b><span class="small mut">mis à jour tout seuls</span></div>
-    ${items ? `<div class="refg">${items}</div>` : `<p class="small mut">Connecte Strava (et Health Connect sur Android) : FC max, allure seuil, VMA, CSS, FTP, poids et FC repos se rempliront tout seuls.</p>`}
+    ${items ? `<div class="refg">${items}</div>` : emptyState('Connecte Strava (et Health Connect sur Android) : FC max, allure seuil, VMA, CSS, FTP, poids et FC repos se rempliront tout seuls.', strava?.connected ? '' : 'strava', 'Connecter Strava')}
     ${scope ? `<p class="small" style="margin-top:10px">Strava ne partage pas encore ton poids, ta FTP ni tes zones avec l'appli.</p><button class="btn pri full" id="refRecon">Autoriser Strava à les partager</button>` : ''}
     ${items && miss.length ? `<p class="small mut" style="margin-top:8px">Pas encore de données pour : ${esc(miss.join(', '))}.</p>` : ''}</div>`;
 }
@@ -139,7 +140,7 @@ function addIcsDialog(mode) {
       await save('sources', Object.assign({}, S.sources, { ics: [...(S.sources?.ics || []), { id: Date.now().toString(36), name: $('#icN').value.trim() || 'Agenda', url }] }));
       if ($('#icRepl')?.checked) await save('agenda', Object.assign({}, S.agenda, { files: [] }));
       await syncCalendars(true); $('#dlg').close(); toast(n + ' événements trouvés.'); renderAll();
-    } catch (e) { $('#icErr').textContent = 'Lecture impossible : ' + e.message; $('#icOk').disabled = false; }
+    } catch (e) { $('#icErr').textContent = msgErreur(e, 'Lecture impossible'); $('#icOk').disabled = false; }
   };
 }
 async function healthHowDialog() {

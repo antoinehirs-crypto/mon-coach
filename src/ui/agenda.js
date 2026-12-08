@@ -1,4 +1,5 @@
 // Onglet Agenda : liens iCal, contraintes, semaine type et croisement avec les cours.
+import { msgErreur } from '../errors.js';
 import { fn } from '../supa.js';
 import { parseICS, EXAM } from '../ics.js';
 import { DAYS, tmin } from '../planner.js';
@@ -15,11 +16,13 @@ async function syncCalendars(silent) {
   const all = [], errs = [];
   for (const u of urls) {
     try { const r = await fn('calendar-fetch', { body: { url: u.url } }); all.push(...parseICS(r.ics, u.id)); }
-    catch (e) { errs.push((u.name || 'Agenda') + ' : ' + e.message); logError('agenda ' + (u.name || ''), e); }
+    catch (e) { errs.push((u.name || 'Agenda') + ' : ' + msgErreur(e)); logError('agenda ' + (u.name || ''), e); }
   }
   await save('cal', { evs: all, at: Date.now(), errs });
   if (!silent) toast(errs.length ? errs.join(' · ') : all.length + ' événements lus.');
 }
+/** Au moins une source d'agenda (lien iCal, fichier importé ou contrainte saisie). */
+const hasAgenda = () => !!((S.sources?.ics || []).length || (S.agenda?.files || []).length || (S.agenda?.manual || []).length);
 function allEvents() {
   const a = S.agenda || {}, seen = new Set();
   return [...(a.manual || []), ...((a.files || []).flatMap(f => f.evs || [])), ...((S.cal && S.cal.evs) || [])].filter(e => { const k = e.s + '|' + e.t; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => x.s - y.s);
@@ -161,4 +164,4 @@ function drawAgendaCal() {
 }
 document.querySelectorAll('#v-agenda .seg button').forEach(b => b.onclick = () => { calView = b.dataset.wk; drawAgendaCal(); });
 
-export { setCalView, H0, H1, HH, KINDS, ST_LBL, allEvents, calView, cleanT, dayInfo, drawAgendaCal, drawAgendaList, drawCal, editSlot, evRow, evsOn, slotStatus, slots, syncCalendars, tstr, weekStatus };
+export { hasAgenda, setCalView, H0, H1, HH, KINDS, ST_LBL, allEvents, calView, cleanT, dayInfo, drawAgendaCal, drawAgendaList, drawCal, editSlot, evRow, evsOn, slotStatus, slots, syncCalendars, tstr, weekStatus };

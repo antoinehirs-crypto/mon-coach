@@ -1,9 +1,10 @@
 // Strava : connexion, synchro, activités, charge d'entraînement (ATL/CTL/TSB).
+import { msgErreur } from '../errors.js';
 import { sb, fn } from '../supa.js';
 import { logError } from '../errlog.js';
 import { acts365, data, setG, strava } from './core.js';
 import { renderAll, toast } from './rendu.js';
-import { $, APP_URL, addD, dkey, esc, fmtH, monday, p2 } from './util.js';
+import { $, APP_URL, addD, dkey, emptyState, esc, fmtH, monday, p2 } from './util.js';
 
 /* ---------- Strava ---------- */
 const grp = t => /Swim/.test(t) ? 'swim' : /Ride|Bike|Cycl/.test(t) ? 'bike' : /Run|Trail/.test(t) ? 'run' : 'oth';
@@ -29,11 +30,11 @@ async function stravaStatus() { try { setG({ strava: await fn('strava-connect', 
 async function syncStrava(silent) {
   if (!strava?.connected) return;
   try { const r = await fn('strava-sync', { body: {} }); await loadActivities(); await stravaStatus(); if (!silent) toast(r.count + ' activités lues sur Strava.'); }
-  catch (e) { if (e.code !== 'limite_strava') logError('synchro Strava', e); if (!silent) toast('Strava : ' + e.message); }
+  catch (e) { if (e.code !== 'limite_strava') logError('synchro Strava', e); if (!silent) toast(msgErreur(e, 'Strava')); }
 }
 async function connectStrava(force) {
   try { const r = await fn('strava-connect', { method: 'GET', query: Object.assign({ action: 'url', redirect: APP_URL }, force ? { force: '1' } : {}) }); location.href = r.url; }
-  catch (e) { toast(e.code === 'strava_non_configure' ? 'Strava n\'est pas encore configuré côté serveur.' : 'Strava : ' + e.message); }
+  catch (e) { toast(msgErreur(e, 'Strava')); }
 }
 async function handleStravaReturn() {
   const q = new URLSearchParams(location.search);
@@ -42,11 +43,11 @@ async function handleStravaReturn() {
   history.replaceState(null, '', location.pathname + location.hash);
   if (err || !code) { toast('Connexion Strava annulée.'); return; }
   try { await fn('strava-connect', { body: { code } }); await stravaStatus(); toast('Strava connecté. Import des activités…'); await syncStrava(false); }
-  catch (e) { toast('Strava : ' + e.message + (/echange_refuse/.test(e.message) ? ' Si tu n\'es pas le propriétaire, l\'appli Strava est peut-être encore limitée à 1 athlète.' : '')); }
+  catch (e) { toast(msgErreur(e, 'Strava')); }
 }
 $('#syncBtn').onclick = async () => { $('#syncBtn').disabled = true; await syncStrava(false); $('#syncBtn').disabled = false; renderAll(); };
 function drawBars() {
-  if (!data || !data.weeks) { $('#bars').innerHTML = `<p class="mut small">${strava?.connected ? 'Aucune activité sur 6 semaines.' : 'Connecte Strava (Sources ci-dessus).'}</p>`; $('#syncInfo').textContent = ''; return; }
+  if (!data || !data.weeks) { $('#bars').innerHTML = strava?.connected ? emptyState('Aucune activité sur 6 semaines dans Strava. Vérifie que ta montre (Garmin Connect, COROS…) envoie bien ses séances à Strava, puis synchronise.') : strava?.error ? emptyState('Statut Strava illisible : ' + esc(msgErreur({ message: strava.error }))) : emptyState('Strava n\'est pas relié : Garmin, COROS ou Samsung y envoient tes séances, et l\'appli les lit toute seule.', 'strava', 'Connecter Strava'); $('#syncInfo').textContent = ''; return; }
   const ks = Object.keys(data.weeks).sort(), mx = Math.max(1, ...ks.map(k => { const w = data.weeks[k]; return w.swim + w.bike + w.run + w.oth; }));
   $('#bars').innerHTML = ks.map(k => { const w = data.weeks[k], t = w.swim + w.bike + w.run + w.oth, dt = new Date(k + 'T12:00'); return `<div class="wk"><span class="mut">${dt.getDate()}/${dt.getMonth() + 1}</span><div class="stackbar" style="width:${t / mx * 100}%">${['swim', 'bike', 'run', 'oth'].map(g => `<i style="width:${t ? w[g] / t * 100 : 0}%;background:var(--${g})"></i>`).join('')}</div><span style="text-align:right">${t.toFixed(1)} h</span></div>`; }).join('');
   $('#syncInfo').textContent = strava?.last_sync ? 'Dernière synchro Strava : ' + new Date(strava.last_sync).toLocaleString('fr-FR') : '';
@@ -62,7 +63,7 @@ function loadStats() {
 }
 function drawLoad() {
   const L = loadStats();
-  if (!L) { $('#loadTiles').innerHTML = `<div style="grid-column:1/-1"><span class="small mut">Connecte Strava : Garmin, COROS ou Samsung y envoient tes séances, et l'appli les lit toute seule.</span></div>`; $('#spark').innerHTML = ''; $('#loadNote').textContent = ''; return; }
+  if (!L) { $('#loadTiles').innerHTML = `<div style="grid-column:1/-1">${strava?.connected ? emptyState('Pas encore assez d\'activités Strava pour calculer ta charge (42 jours).') : emptyState('Strava n\'est pas relié : Garmin, COROS ou Samsung y envoient tes séances, et l\'appli les lit toute seule.', 'strava', 'Connecter Strava')}</div>`; $('#spark').innerHTML = ''; $('#loadNote').textContent = ''; return; }
   const t = [['Volume 7 j', fmtH(L.h7), ''], ['Fatigue', L.atl, 'ATL'], ['Forme de fond', L.ctl, 'CTL'], ['Fraîcheur', (L.tsb > 0 ? '+' : '') + L.tsb, 'TSB']];
   $('#loadTiles').innerHTML = t.map(([l, v, u]) => `<div><span class="mono">${esc(l)}</span><span class="v">${esc(v)}${u ? `<small>${esc(u)}</small>` : ''}</span></div>`).join('');
   $('#loadNote').textContent = (L.tsb < -15 ? 'Fatigue élevée : garde des séances faciles.' : L.tsb > 10 ? 'Tu es frais : bon moment pour une séance clé ou une course.' : 'Charge équilibrée.') + ' Estimation à partir de l\'effort relatif Strava (ou de la FC) sur 42 jours.';
