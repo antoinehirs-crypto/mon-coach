@@ -17,6 +17,7 @@ import './ui/profil.js';
 import './ui/onboarding.js';
 import './ui/admin.js';
 import './ui/rappels.js';
+import './ui/course.js';
 import './ui/rendu.js';
 import './ui/demarrage.js';
 import { user } from './ui/core.js';

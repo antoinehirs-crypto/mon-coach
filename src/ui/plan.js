@@ -3,9 +3,10 @@ import { msgErreur } from '../errors.js';
 import { buildPlan, DAYS } from '../planner.js';
 import { makeSession } from '../sessions.js';
 import { freeWindows } from '../propose.js';
+import { findRaces } from '../coach.js';
 import { pushSummary } from './admin.js';
 import { allEvents, dayInfo, syncCalendars, weekStatus } from './agenda.js';
-import { S, data, health, save } from './core.js';
+import { S, acts365, data, health, save } from './core.js';
 import { readiness } from './forme.js';
 import { runDialog, watchBox } from './parcours.js';
 import { effProfile } from './profil.js';
@@ -40,7 +41,7 @@ $('#genBtn').onclick = async () => {
     if (S.plan && S.plan.semaine && S.plan.semaine !== wk) { const h = (S.hist || []).filter(x => x.semaine !== S.plan.semaine); h.push({ semaine: S.plan.semaine, prevu: planMin(S.plan), fait: doneMin(S.plan), allegee: !!S.plan.allegee }); await save('hist', h.slice(-12)); }
     const days = [...Array(7)].map((_, i) => { const x = dayInfo(addD(start, i), L); delete x.ev; return x; });
     const fixed = weekStatus(0).map(x => ({ dayIndex: x.slot.d, slot: x.slot, final: x.final }));
-    const p = buildPlan({ profile: effProfile(), days, fixed, rule: loadRule(), stravaWeeks: data?.weeks, readiness: readiness() });
+    const p = buildPlan({ profile: effProfile(), days, fixed, rule: loadRule(), stravaWeeks: data?.weeks, readiness: readiness(), races: findRaces(L, S.profile), acts: acts365 });
     p.semaine = wk; p.done = {}; assignTimes(p); await save('plan', p); renderAll(); pushSummary();
   } catch (e) { $('#genErr').textContent = 'Impossible de générer le plan : ' + msgErreur(e); }
   $('#genBtn').disabled = false;

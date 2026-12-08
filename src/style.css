@@ -143,3 +143,10 @@ body.busy:before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-ind
 
 /* écrans vides : explication + action */
 .empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;background:rgba(255,255,255,.35)}.empty p{margin:0}
+/* mode course */
+.racemode{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:6px}
+.rgoal{display:flex;align-items:baseline;gap:12px;margin:2px 0 4px}.rgoal b{font:700 34px Geist;color:var(--forest)}.rgoal span{font:600 16px "Geist Mono",monospace;color:var(--terra)}
+.splits{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px 10px;margin:6px 0}.splits span{font-size:13px}
+.tp{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.tp time{color:var(--mut,#6b6b6b)}.tp.on{background:rgba(127,209,174,.18);border-radius:6px}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:14px;font-weight:400;text-transform:none;letter-spacing:0}.chk input{width:20px;min-height:20px;flex:none;margin-top:2px}
+.racemode details{margin-top:8px}

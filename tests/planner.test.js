@@ -74,3 +74,23 @@ describe('planificateur', () => {
     p.jours.flatMap(j => j.seances).forEach(s => expect(['run', 'renfo', 'repos']).toContain(s.sport));
   });
 });
+
+describe('mode course (affûtage)', () => {
+  const issy = [{ date: '2026-12-13', titre: '10 km d\'Issy', heure: '09:00' }];
+  const acts = [{ name: 'Paris-Versailles', sport_type: 'Run', start_local: '2026-11-15T10:00:00', distance: 16100, moving_time: 3949 }];
+  // samedi 12/12 : partiels le matin (examens) ; vendredi 11/12 : veille d'examen
+  const days = week({ 4: { veille_examen: ['Partiel'] }, 5: { examens: ['Partiel Optim'] } });
+  const p = buildPlan({ profile: tri, days, races: issy, acts });
+  it('la course est le seul contenu du dimanche, avec une allure cible', () => {
+    expect(p.titre).toBe('Semaine de course');
+    expect(p.jours[6].seances).toHaveLength(1);
+    expect(p.jours[6].seances[0].course).toBe(true);
+    expect(p.jours[6].seances[0].detail).toMatch(/allure \d:\d\d\/km/);
+  });
+  it('activation la veille, repos à J-2, aucune intensité après J-3', () => {
+    expect(p.jours[5].seances[0].titre).toMatch(/Activation/);
+    expect(p.jours[4].seances.every(s => s.sport === 'repos' || s.fixe)).toBe(true);
+    p.jours.slice(4).forEach(j => j.seances.forEach(s => expect(s.type).not.toBe('qualite')));
+    p.jours.forEach(j => j.seances.forEach(s => expect(s.type).not.toBe('long')));
+  });
+});

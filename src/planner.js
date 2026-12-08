@@ -1,4 +1,5 @@
-import { makeSession } from './sessions.js';
+import { makeSession, setStepMin, repack } from './sessions.js';
+import { raceSport, raceDistance, predict, mmss } from './race.js';
 // Planificateur intégré, gratuit et hors ligne. Il applique les règles du coach :
 // polarisé 80/20, +10 % max par semaine, semaine allégée toutes les 3-4 semaines,
 // rien de dur le jour ou la veille d'un examen, séances chiffrées.
@@ -40,7 +41,8 @@ export function session(kind, type, min, p = {}, seed = 0) {
 /**
  * @param {object} a
  *  profile, days: [{date, charge, examens[], veille_examen[]}] (7), fixed: [{dayIndex, slot, final}],
- *  rule: {minutes_max, allegee_obligatoire}, stravaWeeks, readiness
+ *  rule: {minutes_max, allegee_obligatoire}, stravaWeeks, readiness,
+ *  races: [{date, titre, heure}] (agenda + objectif), acts: activités Strava (pour l'allure cible)
  */
 export function buildPlan(a) {
   const p = a.profile || {};
@@ -57,7 +59,10 @@ export function buildPlan(a) {
   if (+p.heures) target = Math.min(target, p.heures * 60);
   target = Math.max(90, target);
   const race = p.date && (new Date(p.date) - new Date(a.days[0].date)) / 864e5;
-  const allegee = !!a.rule?.allegee_obligatoire || (race != null && race >= 0 && race < 7);
+  // Course dans la semaine : affûtage (J-2 repos, J-1 activation, J+1 récupération, intensité seulement jusqu'à J-3)
+  const rc = (a.races || []).map(x => Object.assign({}, x, { i: Math.round((new Date(x.date + 'T12:00') - new Date(a.days[0].date + 'T12:00')) / 864e5) })).filter(x => x.i >= 0 && x.i <= 6).sort((x, y) => x.i - y.i)[0] || null;
+  const ri = rc ? rc.i : null;
+  const allegee = !!a.rule?.allegee_obligatoire || (race != null && race >= 0 && race < 7) || ri != null;
   if (allegee) target *= .65;
   target = Math.round(target / 5) * 5;
 
@@ -79,21 +84,22 @@ export function buildPlan(a) {
   });
 
   const restLeft = Math.max(0, target - used);
-  const hardOk = i => { const d = jours[i]._info; return !d.examens.length && !d.veille_examen.length && d.charge !== 'chargée' && okDays.includes(DAYS[i]); };
-  const free = i => okDays.includes(DAYS[i]) && !jours[i]._info.examens.length;
+  const hardOk = i => { const d = jours[i]._info; return !d.examens.length && !d.veille_examen.length && d.charge !== 'chargée' && okDays.includes(DAYS[i]) && (ri == null || i <= ri - 3); };
+  const free = i => okDays.includes(DAYS[i]) && !jours[i]._info.examens.length && (ri == null || ![ri - 2, ri - 1, ri, ri + 1].includes(i));
 
   // ---- choix des séances clés (20 %)
   const nQual = allegee ? 1 : (/Débutant/.test(lvl) || target < 200 ? 1 : 2);
   const qualDays = [];
   for (const i of [1, 3, 2, 4, 0]) { if (qualDays.length >= nQual) break; if (hardOk(i) && !qualDays.some(q => Math.abs(q - i) < 2)) qualDays.push(i); }
-  const longDay = [6, 5].find(i => hardOk(i) && !qualDays.includes(i)) ?? [6, 5].find(free);
+  const longDay = ri != null ? null : [6, 5].find(i => hardOk(i) && !qualDays.includes(i)) ?? [6, 5].find(free);
 
   // ---- rotation des disciplines
   const rot = disc.filter(d => d !== 'renfo');
   if (!rot.length) rot.push(disc[0]);
   const nSess = Math.min(okDays.length + 2, Math.max(3, Math.round(restLeft / 50)));
   const plan = [];
-  qualDays.forEach((d, k) => plan.push({ d, type: 'qualite', kind: rot[(k + 1) % rot.length] === 'swim' && rot.length > 1 ? rot[(k + 2) % rot.length] : rot[(k + 1) % rot.length] }));
+  const rsport = rc ? raceSport(rc.titre) : null, rkind = rsport === 'bike' ? 'bike' : rsport === 'swim' ? 'swim' : rsport === 'tri' ? null : rsport ? 'run' : null;
+  qualDays.forEach((d, k) => plan.push({ d, type: 'qualite', kind: rkind && rot.includes(rkind) ? rkind : rot[(k + 1) % rot.length] === 'swim' && rot.length > 1 ? rot[(k + 2) % rot.length] : rot[(k + 1) % rot.length] }));
   if (longDay != null) plan.push({ d: longDay, type: 'long', kind: rot.includes('bike') ? 'bike' : rot[0] });
   if (rot.includes('run') && rot.includes('bike') && longDay === 6 && free(5)) plan.push({ d: 5, type: 'long', kind: 'run', optional: true });
   const order = [0, 2, 4, 1, 3, 5, 6];
@@ -125,7 +131,7 @@ export function buildPlan(a) {
     const day = jours[x.d]._info;
     if (day.veille_examen.length) min = Math.min(min, 45);
     const s = session(x.kind, x.type, min, p, wk + x.d);
-    s.pourquoi = x.type === 'qualite' ? 'Séance clé de la semaine (les 20 % d’intensité).' : x.type === 'long' ? 'Le volume en endurance construit ton moteur.' : day.veille_examen.length ? 'Veille d’examen : court et facile, pour garder le rythme sans fatigue.' : 'Endurance facile : c’est la base du polarisé.';
+    s.pourquoi = x.type === 'qualite' && ri != null ? 'Affûtage : dernière séance d’intensité avant la course, courte, pour rester vif.' : x.type === 'qualite' ? 'Séance clé de la semaine (les 20 % d’intensité).' : x.type === 'long' ? 'Le volume en endurance construit ton moteur.' : day.veille_examen.length ? 'Veille d’examen : court et facile, pour garder le rythme sans fatigue.' : 'Endurance facile : c’est la base du polarisé.';
     return { x, s };
   });
   // Les blocs arrondis et les durées minimales peuvent dépasser le volume visé :
@@ -143,17 +149,34 @@ export function buildPlan(a) {
     built = built.filter(e => e !== easy[0]);
   }
   built.forEach(({ x, s }) => jours[x.d].seances.push(s));
+  if (ri != null) {
+    // Jour J, veille, J-2 et lendemain : on remplace ce qui avait été placé.
+    const kind = rkind || 'run', dist = raceDistance(rc.titre);
+    const pr = rsport === 'run' ? predict({ distKm: dist, acts: a.acts || [], refs: p.refs || {} }) : null;
+    const keepFixed = i => jours[i].seances.filter(s => s.fixe && !s.course);
+    jours[ri].seances = [{
+      sport: kind, titre: rc.titre, type: 'course', course: true, fixe: true, intensite: 'Course', quand: rc.heure || '',
+      duree_min: pr ? Math.round(pr.sec / 60) : dist ? Math.round(dist * (kind === 'bike' ? 2 : 5)) : 60,
+      detail: (pr ? `Objectif : ${mmss(pr.sec)} (allure ${mmss(pr.pace)}/km), fourchette ${mmss(pr.lo)} à ${mmss(pr.hi)}.\nCalculé depuis ${pr.src}.\n` : '') + 'Échauffement 12-15 min + gammes + 3-4 accélérations, fini 10 min avant le départ. Premier km prudent (+3-5 s/km), puis allure régulière ; on accélère sur les 2 derniers km si ça va.',
+      pourquoi: 'Jour J : tout le plan de la semaine sert à arriver frais.', steps: null, icu: null,
+    }];
+    if (ri - 1 >= 0) { let s = session(kind, 'facile', 20, p, wk + ri - 1); if (kind === 'run' && s.steps?.[1] && !s.steps[1].repeat) { setStepMin(s.steps[1], 8); s = repack(s); } s.titre = 'Activation veille de course'; s.detail = (s.detail || '') + '\nFinis par 3 accélérations de 20 s, sans forcer.'; s.pourquoi = 'Veille de course : on réveille les jambes, sans fatigue.'; jours[ri - 1].seances = [s]; }
+    if (ri - 2 >= 0) jours[ri - 2].seances = keepFixed(ri - 2).filter(f => f.sport !== 'run');
+    if (ri + 1 <= 6) jours[ri + 1].seances = [];
+    [ri - 2, ri + 1].forEach(i => { if (i >= 0 && i <= 6 && !jours[i].seances.length) jours[i].seances.push({ sport: 'repos', titre: 'Repos', duree_min: 0, intensite: '', detail: '', pourquoi: i < ri ? 'Affûtage : repos deux jours avant la course.' : 'Récupération après la course.' }); });
+  }
   const keptPlan = built.map(e => e.x);
 
   jours.forEach(j => { if (!j.seances.length) j.seances.push({ sport: 'repos', titre: 'Repos', duree_min: 0, intensite: '', detail: '', pourquoi: j._info.examens.length ? 'Jour d’examen.' : 'Récupération.' }); delete j._info; });
   const total = jours.reduce((t, j) => t + j.seances.reduce((u, s) => u + (+s.duree_min || 0), 0), 0);
   const conseils = [];
-  if (allegee) conseils.push('Semaine allégée : volume réduit d’environ 35 %, on garde un peu d’intensité courte pour rester vif.');
+  if (ri != null) conseils.push(`Semaine de course (${rc.titre}, ${DAYS[ri].toLowerCase()}) : affûtage, volume réduit, une seule séance d’intensité courte jusqu’à J-3, repos J-2, activation J-1.`);
+  if (allegee && ri == null) conseils.push('Semaine allégée : volume réduit d’environ 35 %, on garde un peu d’intensité courte pour rester vif.');
   if (a.days.some(d => d.examens.length)) conseils.push('Examens cette semaine : rien de dur la veille ni le jour J, et priorité au sommeil.');
   if (a.readiness != null && a.readiness < 45) conseils.push('Forme basse ce matin : remplace la première séance par du repos ou 30 min très faciles.');
   if (!(p.refs && (p.refs.fcmax || p.refs.seuil || p.refs.ftp || p.refs.css))) conseils.push('Ajoute tes repères (FC max, seuil, FTP, CSS) dans ton profil pour des zones précises.');
   return {
-    titre: allegee ? 'Semaine allégée' : `Semaine de ${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')}`,
+    titre: ri != null ? 'Semaine de course' : allegee ? 'Semaine allégée' : `Semaine de ${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')}`,
     resume: `${keptPlan.filter(x => x.type === 'qualite').length} séance(s) clé(s), le reste en endurance facile. Volume visé ${Math.round(target)} min${a.rule?.minutes_max ? ' (+10 % max par rapport à la semaine dernière)' : ''}.`,
     allegee, jours, conseils: conseils.slice(0, 3), source: 'planificateur',
   };

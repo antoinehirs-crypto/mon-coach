@@ -7,7 +7,7 @@ import { $ } from './util.js';
 
 document.querySelectorAll('[data-topo]').forEach(el => el.replaceWith($('#topoTpl').content.cloneNode(true)));
 
-let S = { coachai: null, profile: null, plan: null, checkin: null, agenda: null, cal: null, slots: null, conf: null, hist: null, sources: null, auto: null, rappels: null };
+let S = { coachai: null, profile: null, plan: null, checkin: null, agenda: null, cal: null, slots: null, conf: null, hist: null, sources: null, auto: null, rappels: null, course: null };
 let acts365 = [], meteo = null, propDay = 0, propRes = null;
 let user = null, me = null, data = null, health = [], strava = null, isAdmin = false, chat = [];
 // Les imports ES sont en lecture seule : les autres modules mettent à jour l'état partagé par setG.

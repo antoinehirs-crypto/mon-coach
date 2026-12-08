@@ -1,4 +1,5 @@
 // Rendu global (renderAll), écran Aujourd'hui, synchro automatique.
+import { bindRaceMode, raceModeHTML } from './course.js';
 import { findRaces } from '../coach.js';
 import { isNative } from '../health.js';
 import { getWeather } from '../weather.js';
@@ -23,7 +24,8 @@ function drawToday() {
   $('#helloS').textContent = (inf.examens.length ? 'Jour d\'examen, on reste léger. ' : inf.veille_examen.length ? 'Veille d\'examen : rien de dur. ' : inf.charge === 'chargée' ? 'Grosse journée de cours. ' : '') + (nx ? 'Prochain examen ou compétition : ' + nx.t + ' le ' + new Date(nx.s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '.' : '');
   const races = findRaces(L, p).map(r => ({ ...r, j: Math.round((new Date(r.date + 'T00:00') - new Date(today() + 'T00:00')) / 864e5) }));
   $('#raceCard').hidden = !races.length;
-  $('#raceBox').innerHTML = races.slice(0, 3).map(r => `<div class="race"><b class="j">${r.j === 0 ? 'Jour J' : r.j === 1 ? 'Demain' : 'J-' + r.j}</b><span>${esc(r.titre)}<br><span class="small mut">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}${r.heure ? ' · ' + esc(r.heure) : ''}</span></span></div>`).join('');
+  $('#raceBox').innerHTML = raceModeHTML(races[0]) + races.slice(raceModeHTML(races[0]) ? 1 : 0, 3).map(r => `<div class="race"><b class="j">${r.j === 0 ? 'Jour J' : r.j === 1 ? 'Demain' : 'J-' + r.j}</b><span>${esc(r.titre)}<br><span class="small mut">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}${r.heure ? ' · ' + esc(r.heure) : ''}</span></span></div>`).join('');
+  bindRaceMode(races[0]);
   const f = formeDuJour(), sc = f.score;
   $('#homeForme').innerHTML = sc == null ? '<span class="small mut">Pas encore de données de forme aujourd\'hui. <a href="#suivi">Renseigne ton ressenti</a>.</span>' : `<b>${sc}/100</b> · ${sc >= 70 ? 'feu vert pour la séance prévue' : sc >= 45 ? 'séance prévue, sans forcer' : 'journée à alléger : très facile ou repos'}`;
   $('#todayEv').innerHTML = (S.cal?.errs?.length ? `<p class="err small">Agenda pas lu : ${esc(S.cal.errs.join(' · '))}</p>` : '') + (inf.ev.length ? inf.ev.map(evRow).join('') : hasAgenda() ? '<p class="small mut">Rien dans ton agenda aujourd\'hui.</p>' : emptyState('Aucun agenda relié : l\'appli ne voit ni tes cours ni tes examens, donc elle ne peut pas alléger les jours chargés.', 'agenda', 'Relier mon agenda'));
